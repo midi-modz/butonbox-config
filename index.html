@@ -5,39 +5,117 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Button Box Config</title>
 <style>
-  body { font-family: monospace; background:#1e1e1e; color:#d4d4d4; margin:0;
-         display:flex; flex-direction:column; height:100vh; }
-  #bar { padding:8px; background:#252526; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-  button { font-family:inherit; font-size:14px; padding:4px 14px; cursor:pointer;
+  body { font-family: system-ui, sans-serif; background:#1e1e1e; color:#d4d4d4; margin:0; }
+  #bar { padding:14px 16px; background:#252526; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  button { font:inherit; font-size:14px; padding:4px 14px; cursor:pointer;
            background:#0e639c; color:#fff; border:0; border-radius:3px; }
   button:hover { background:#1177bb; }
   button:disabled { background:#444; cursor:default; }
   #status { font-size:13px; color:#9cdcfe; }
-  #term { flex:1; overflow-y:auto; padding:8px; white-space:pre-wrap; word-break:break-all;
-          font-size:14px; line-height:1.35; }
+  #main { padding:16px 20px; }
+  h3 { margin:18px 0 8px; font-size:14px; color:#9cdcfe; }
+  .modebar { display:flex; gap:10px; align-items:center; margin:8px 0; flex-wrap:wrap; }
+  .modebar .cur { color:#6a9955; font-size:13px; }
+  table { border-collapse:collapse; }
+  td { padding:5px 10px; font-size:14px; }
+  td.name { color:#d4d4d4; min-width:120px; }
+  td.cur { color:#6a9955; min-width:70px; font-family:monospace; }
+  input.val { width:64px; font-family:monospace; font-size:14px; padding:5px 6px;
+              background:#3c3c3c; color:#fff; border:1px solid #555; text-align:center; }
+  button.mini { padding:4px 12px; font-size:13px; background:#3c3c3c;
+                color:#d4d4d4; border:1px solid #555; margin-left:4px; }
+  button.mini:hover { background:#4c4c4c; }
+  .hint { font-size:12px; color:#888; margin-left:8px; }
+  #termwrap { margin-top:14px; border-top:1px solid #444; }
+  #termhdr { padding:6px 10px; font-size:13px; color:#888; cursor:pointer; user-select:none; }
+  #term { height:180px; overflow-y:auto; padding:8px; white-space:pre-wrap;
+          word-break:break-all; font:13px/1.35 monospace; display:none; }
+  #term.open { display:block; }
   .in  { color:#ce9178; }
   .sys { color:#6a9955; }
-  #cmdline { display:flex; padding:8px; gap:8px; background:#252526; }
-  #cmd { flex:1; font-family:inherit; font-size:14px; padding:4px 8px;
+  #cmdline { display:none; padding:8px; gap:8px; background:#252526; }
+  #cmdline.open { display:flex; }
+  #cmd { flex:1; font:14px monospace; padding:4px 8px;
          background:#3c3c3c; color:#fff; border:1px solid #555; }
-  .quick { background:#3c3c3c; color:#d4d4d4; border:1px solid #555; }
 </style>
 </head>
 <body>
 <div id="bar">
   <button id="connect">Connect</button>
   <button id="disconnect" disabled>Disconnect</button>
+  <button id="undo" class="mini" style="display:none">undo last change</button>
   <span id="status">not connected - Chrome or Edge required</span>
-  <button class="quick" data-cmd="help">help</button>
-  <button class="quick" data-cmd="list">list</button>
-  <button class="quick" data-cmd="mode = mix">mode = mix</button>
-  <button class="quick" data-cmd="mode = kb">mode = kb</button>
 </div>
-<div id="term"></div>
-<div id="cmdline">
-  <input id="cmd" placeholder="type a command, e.g.  button 1 = j3" autocomplete="off" spellcheck="false">
-  <button id="send">Send</button>
+
+<div id="main" style="display:flex; gap:24px; align-items:flex-start">
+  <div id="controls" style="min-width:0">
+  <h3>USB MODE</h3>
+  <div class="modebar">
+    <button class="mini" data-mode="kb">kb</button>
+    <button class="mini" data-mode="joy">joy</button>
+    <button class="mini" data-mode="mix">mix</button>
+    <span class="cur" id="curmode">mode: ?</span>
+    <span class="hint">mix = each control can be a key OR a joystick button (applies live)</span>
+    <button class="mini" id="reset" style="margin-left:16px; border-color:#a33">restore defaults</button>
+  </div>
+
+  <h3>LAYER (which layer the settings below edit)</h3>
+  <div class="modebar">
+    <button class="mini" data-layer="a">layer A</button>
+    <button class="mini" data-layer="b">layer B</button>
+    <span class="cur" id="curlayer">editing: ?</span>
+    <span class="hint">layer B = the second function set (mode button on the box)</span>
+  </div>
+
+  <h3>KNOB PUSH BUTTONS</h3>
+  <table id="btns"></table>
+
+  <h3>ROTARY ENCODERS</h3>
+  <table id="rots"></table>
+
+  <div class="hint" style="margin-top:8px">
+    value = one key character (a z 0 9 ! [ ; ...) or J1-J24 for a joystick button (same numbers Windows shows).<br>
+    Test fires the binding on the EDIT layer shown above. All changes save to the box instantly.
+  </div>
+
+  <h3>TEST PAD</h3>
+  <div style="display:flex; gap:16px; flex-wrap:wrap">
+    <div>
+      <div class="hint" style="margin:0 0 4px">keys typed by the box (while this page is focused):</div>
+      <div id="keypad" style="width:260px; height:30px; overflow:hidden; white-space:nowrap;
+           padding:5px 8px; background:#111; border:1px solid #444; font:16px monospace; color:#4ec9b0"></div>
+      <button class="mini" id="clearkeys" style="margin-top:4px">clear</button>
+    </div>
+    <div>
+      <div class="hint" style="margin:0 0 4px">joystick buttons 1-24 (live - press any button once if empty):</div>
+      <div id="joygrid" style="font:11px monospace"></div>
+    </div>
+  </div>
+  </div>
+
+  <div id="sidebar" style="width:340px; flex-shrink:0; border-left:1px solid #444; padding-left:20px">
+    <h3 style="cursor:pointer; margin-top:0" id="howto-hdr">HOW TO USE &#9660;</h3>
+    <div id="howto" style="font-size:13px; line-height:1.6; color:#bbb">
+      1. Plug the button box into a USB port. Close any other program that might be talking to it - the box can only connect to one thing at a time.<br><br>
+      2. Click Connect and pick the button box from the list - it should be the only device shown. You need the Chrome or Edge browser - other browsers cannot connect.<br><br>
+      3. Pick the USB mode: <b>mix</b> lets each control be a key OR a joystick button, <b>kb</b> all keys, <b>joy</b> all joystick.<br><br>
+      4. Pick the layer you want to change (A or B) - the mode button on the box switches between them in use.<br><br>
+      5. Each control has a small box - type a value and click <b>set</b>. The value is what the control sends when used. One character = that key is typed (for example <b>c</b> makes the box press the C key - use whatever key your sim is bound to). <b>J</b> plus a number = a joystick button, for example <b>J3</b> presses joystick button 3 which shows in the sim's control-binding screen. Values: a-z, 0-9, symbols like ; = [ ] or J1-J24.<br><br>
+      6. Click <b>test</b> to fire a control once - watch the TEST PAD below: typed keys appear in the box, joystick buttons light up numbered 1-24.<br><br>
+      7. Everything saves to the box instantly - unplug when done.
+    </div>
+  </div>
 </div>
+
+<div id="termwrap">
+  <div id="termhdr">&#9654; raw console</div>
+  <div id="term"></div>
+  <div id="cmdline">
+    <input id="cmd" placeholder="raw command e.g. button 1 = j3" autocomplete="off" spellcheck="false">
+    <button id="send">Send</button>
+  </div>
+</div>
+
 <script>
 const term = document.getElementById('term');
 const statusEl = document.getElementById('status');
@@ -46,6 +124,11 @@ const btnConnect = document.getElementById('connect');
 const btnDisconnect = document.getElementById('disconnect');
 
 let port = null, reader = null, writer = null, keepReading = false;
+let editLayer = 'a';
+// current bindings reported by list: btns[layer][idx], rots[layer][rot][dir]
+const state = { btns: {a:['?','?','?','?'], b:['?','?','?','?']},
+                rots: {a:[['?','?'],['?','?'],['?','?'],['?','?']],
+                       b:[['?','?'],['?','?'],['?','?'],['?','?']]} };
 
 function log(text, cls) {
   const div = document.createElement('div');
@@ -66,6 +149,123 @@ if (!('serial' in navigator)) {
   btnConnect.disabled = true;
 }
 
+// ---------- UI construction ----------
+let undoCmd = null;
+const undoBtn = document.getElementById('undo');
+
+function stripVal(v) { return v.replace(/'/g, ''); }  // list shows 'j' or J3
+
+function mkRow(name, curGetter, buildCmd, testCmd) {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td class="name">${name}</td><td class="cur"></td>`;
+  const inp = document.createElement('input');
+  inp.className = 'val'; inp.maxLength = 3;
+  const set = document.createElement('button'); set.className='mini'; set.textContent='set';
+  const tst = document.createElement('button'); tst.className='mini'; tst.textContent='test';
+  const tdI = document.createElement('td'), tdS = document.createElement('td'), tdT = document.createElement('td');
+  tdI.appendChild(inp); tdS.appendChild(set); tdT.appendChild(tst);
+  tr.appendChild(tdI); tr.appendChild(tdS); tr.appendChild(tdT);
+  set.onclick = () => {
+    const v = inp.value.trim();
+    if (!v) return;
+    if (!/^.$|^[jJ]([1-9]|1\d|2[0-4])$/.test(v)) { log('bad value: ' + v + ' (need 1 char or J1-J24)', 'sys'); return; }
+    const prev = curGetter();
+    if (prev !== '?') undoCmd = buildCmd(stripVal(prev));   // reversal command
+    send(buildCmd(v)); inp.value = '';
+    if (undoCmd) undoBtn.style.display = '';
+    setTimeout(() => send('list', true), 300);  // re-sync display from the box's answer
+  };
+  tst.onclick = () => send(testCmd);
+  tr._setCur = () => { tr.children[1].textContent = curGetter(); };
+  tr._setCur();
+  return tr;
+}
+
+undoBtn.onclick = () => {
+  if (!undoCmd) return;
+  send(undoCmd); undoCmd = null; undoBtn.style.display = 'none';
+  setTimeout(() => send('list', true), 300);
+};
+
+for (let i = 0; i < 4; i++) {
+  const n = i + 1;
+  document.getElementById('btns').appendChild(mkRow(
+    'button ' + n,
+    () => state.btns[editLayer][i],
+    v => `button ${n} = ${v}`,
+    `test button ${n}`));
+}
+for (let i = 0; i < 4; i++) {
+  const n = i + 1;
+  for (const [d, label] of [['l','left'],['r','right']]) {
+    document.getElementById('rots').appendChild(mkRow(
+      `rotary ${n} ${label}`,
+      () => state.rots[editLayer][i][d === 'l' ? 0 : 1],
+      v => `rotary ${n} ${d} = ${v}`,
+      `test rotary ${n} ${d}`));
+  }
+}
+function refreshCur() {
+  for (const t of document.querySelectorAll('#btns tr, #rots tr')) if (t._setCur) t._setCur();
+}
+function setLayer(l) {
+  editLayer = l;
+  undoCmd = null; undoBtn.style.display = 'none';   // undo only survives within the layer it was made on
+  document.getElementById('curlayer').textContent = 'editing: ' + l.toUpperCase();
+  send('layer = ' + l, true);
+  refreshCur();
+}
+for (const b of document.querySelectorAll('[data-layer]')) b.onclick = () => setLayer(b.dataset.layer);
+for (const b of document.querySelectorAll('[data-mode]')) {
+  b.onclick = () => {
+    if (b.dataset.mode === 'joy' &&
+        !confirm('Switch to joystick mode?\n\nJoystick mode ignores the key/joystick settings below - ' +
+                 'it uses fixed built-in buttons. Pick kb or mix if you want your settings to apply.')) return;
+    send('mode = ' + b.dataset.mode); setTimeout(() => send('list', true), 300);
+  };
+}
+document.getElementById('reset').onclick = () => {
+  if (!confirm('Restore factory default keys?\n\nThis erases ALL custom key and joystick assignments on every layer.')) return;
+  send('reset'); setTimeout(() => send('list', true), 400);
+};
+document.getElementById('howto-hdr').onclick = () => {
+  const h = document.getElementById('howto');
+  h.style.display = h.style.display === 'none' ? '' : 'none';
+  document.getElementById('howto-hdr').textContent =
+    'HOW TO USE ' + (h.style.display === 'none' ? '\u25B6' : '\u25BC');
+};
+document.getElementById('termhdr').onclick = () => {
+  term.classList.toggle('open');
+  document.getElementById('cmdline').classList.toggle('open');
+  document.getElementById('termhdr').innerHTML =
+    (term.classList.contains('open') ? '&#9660;' : '&#9654;') + ' raw console';
+};
+
+// ---------- parse 'list' output into state ----------
+function parseLine(l) {
+  let m;
+  if (m = l.match(/^mode = (\S+)/)) {
+    document.getElementById('curmode').textContent = 'mode: ' + m[1];
+  } else if (m = l.match(/^serial edit layer = (\S+)/)) {
+    if (m[1] !== editLayer) { editLayer = m[1];
+      document.getElementById('curlayer').textContent = 'editing: ' + editLayer.toUpperCase(); refreshCur(); }
+  } else if (m = l.match(/^MODE ([AB])/i) || l.match(/^live layer = (\S+)/i)) {
+    // box announced a physical layer switch (mode button or auto-revert) -
+    // make the edit layer follow it so sets always target the live layer
+    const live = m[1].toLowerCase();
+    if (live !== editLayer) setLayer(live);
+  } else if (m = l.match(/^button (\d)\s+a=(\S+)\s+b=(\S+)/)) {
+    const i = +m[1] - 1;
+    if (i >= 0 && i < 4) { state.btns.a[i] = m[2]; state.btns.b[i] = m[3]; refreshCur(); }
+  } else if (m = l.match(/^rotary (\d)\s+a\(l=(\S+)\s+r=(\S+)\)\s+b\(l=(\S+)\s+r=(\S+)\)/)) {
+    const i = +m[1] - 1;
+    if (i >= 0 && i < 4) {
+      state.rots.a[i] = [m[2], m[3]]; state.rots.b[i] = [m[4], m[5]]; refreshCur();
+    }
+  }
+}
+
+// ---------- serial ----------
 btnConnect.onclick = async () => {
   try {
     port = await navigator.serial.requestPort({
@@ -75,8 +275,10 @@ btnConnect.onclick = async () => {
     writer = port.writable.getWriter();
     keepReading = true;
     setConnected(true);
-    log('connected - type help for commands', 'sys');
+    log('connected', 'sys');
     readLoop();
+    setTimeout(() => send('list', true), 300);   // populate current bindings
+    setTimeout(() => setLayer('a'), 600);        // UI + box both start on layer A
   } catch (e) {
     log('connect failed: ' + e.message, 'sys');
   }
@@ -105,7 +307,10 @@ async function readLoop() {
         buf += decoder.decode(value, { stream: true });
         const lines = buf.split('\n');
         buf = lines.pop();
-        for (const l of lines) if (l.replace('\r','').length) log(l);
+        for (const l of lines) {
+          const t = l.replace('\r', '');
+          if (t.length) { log(t); parseLine(t); }
+        }
       }
     } catch (e) {
       break;
@@ -118,10 +323,10 @@ async function readLoop() {
   setConnected(false);
 }
 
-async function send(text) {
+async function send(text, quiet) {
   text = text.trim();
   if (!text || !writer) return;
-  log('> ' + text, 'in');
+  if (!quiet) log('> ' + text, 'in');
   try {
     await writer.write(new TextEncoder().encode(text + '\n'));
   } catch (e) {
@@ -133,9 +338,44 @@ document.getElementById('send').onclick = () => { send(cmdEl.value); cmdEl.value
 cmdEl.addEventListener('keydown', e => {
   if (e.key === 'Enter') { send(cmdEl.value); cmdEl.value = ''; }
 });
-for (const b of document.querySelectorAll('.quick')) {
-  b.onclick = () => send(b.dataset.cmd);
+
+// ---------- test pad: key capture ----------
+const keypad = document.getElementById('keypad');
+let captured = '';
+document.addEventListener('keydown', e => {
+  if (e.target === cmdEl || e.target.className === 'val') return;  // don't capture the page's own inputs
+  const ch = e.key.length === 1 ? e.key : '[' + e.key + ']';
+  captured = (captured + ch).slice(-24);   // keep it short enough to fit the strip
+  keypad.textContent = captured;
+});
+document.getElementById('clearkeys').onclick = () => { captured = ''; keypad.textContent = ''; };
+
+// ---------- test pad: live gamepad view ----------
+const joygrid = document.getElementById('joygrid');
+const dots = [];
+for (let i = 0; i < 24; i++) {
+  const d = document.createElement('span');
+  d.textContent = i + 1;   // Windows button numbering is 1-24
+  d.style.cssText = 'display:inline-block;width:24px;line-height:20px;text-align:center;' +
+                    'margin:2px;border:1px solid #555;border-radius:3px;color:#777';
+  joygrid.appendChild(d);
+  dots.push(d);
 }
+const lastSeen = new Array(24).fill(0);
+function padPoll() {
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  const gp = [...pads].find(p => p && p.buttons.length === 24) ||   // our box: 24-button report
+             [...pads].find(p => p && p.buttons.length >= 8);       // any other pad as fallback
+  const now = performance.now();
+  for (let i = 0; i < 24; i++) {
+    if (gp && gp.buttons[i] && gp.buttons[i].pressed) lastSeen[i] = now;
+    const on = now - lastSeen[i] < 500;   // hold each flash so short pulses are visible
+    dots[i].style.background = on ? '#4ec9b0' : '';
+    dots[i].style.color = on ? '#000' : '#777';
+  }
+  requestAnimationFrame(padPoll);
+}
+padPoll();
 </script>
 </body>
 </html>
